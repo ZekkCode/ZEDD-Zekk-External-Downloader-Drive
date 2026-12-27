@@ -464,30 +464,26 @@ body::before {
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ── Advanced Options ── */
-.advanced {
-    margin-top: 1.25rem;
-    border-top: 1px solid var(--glass-border);
-    padding-top: 1.25rem;
-}
-
-.advanced-toggle {
-    list-style: none;
+/* ── Options ── */
+.options {
     display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.85rem;
-    color: var(--text-muted);
-    cursor: pointer;
-    width: fit-content;
-    transition: color 0.2s ease;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 1.25rem;
 }
 
-.advanced-toggle::-webkit-details-marker { display: none; }
+.option { flex: 1 1 200px; }
 
-.advanced-toggle:hover { color: var(--cyan); }
+select.text-input option {
+    background: var(--bg-mid);
+    color: var(--text);
+}
 
-.advanced-body { margin-top: 1rem; }
+#target-hint {
+    color: var(--text-muted);
+    margin-top: 0.75rem;
+    overflow-wrap: anywhere;
+}
 
 .field-label {
     display: block;
@@ -565,9 +561,7 @@ body::before {
 .status-sub {
     font-size: 0.8rem;
     color: var(--text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
 
 .progress-pct {
@@ -864,13 +858,8 @@ body::before {
     min-width: 0;
 }
 
-.step-note {
-    font-size: 0.75rem;
-    font-weight: 400;
-    color: var(--text-muted);
-}
 
-.step-note code,
+.step-label code,
 .step-label code {
     font-family: 'Courier New', monospace;
     font-size: 0.75rem;
@@ -906,15 +895,6 @@ body::before {
     transform: translateY(-1px);
 }
 
-.step-link-done {
-    font-size: 0.78rem;
-    font-weight: 500;
-    color: var(--text-faint);
-    display: inline-flex;
-    align-items: center;
-    cursor: default;
-    padding: 0.3rem 0;
-}
 
 /* ── Utility ── */
 .hidden { display: none !important; }

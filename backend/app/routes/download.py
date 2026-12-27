@@ -1,38 +1,51 @@
-from fastapi import APIRouter, BackgroundTasks, Header
-from fastapi.responses import StreamingResponse
+"""Start a download and follow its progress."""
 import asyncio
-import os
-from ..models.schemas import DownloadRequest
-from ..services.downloader import run_download
-from ..services.drive_service import upload_to_drive
-from ..core.config import DOWNLOAD_TEMP_DIR, LOCAL_MODE
+import json
+from typing import Literal
 
-router = APIRouter(prefix="/download", tags=["Download"])
+from fastapi import APIRouter, Cookie, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field, HttpUrl
 
-# Simulasi status progres (untuk demo sederhana)
-progress_store = {}
+from ..services import jobs
+from .auth import credentials_for
 
-@router.post("/")
-async def start_download(req: DownloadRequest, background_tasks: BackgroundTasks):
-    job_id = str(hash(req.url))
-    progress_store[job_id] = "Starting..."
-    
-    # Jalankan proses download di background agar tidak memblokir server
-    background_tasks.add_task(process_job, job_id, req)
-    return {"job_id": job_id}
+router = APIRouter(prefix="/download", tags=["download"])
 
-async def process_job(job_id: str, req: DownloadRequest):
-    # Logika alur: Download -> (Optional) Upload -> Delete Temp
-    file_path = os.path.join(DOWNLOAD_TEMP_DIR, f"{job_id}.mp4")
-    
-    pernah_berhasil = run_download(req.url, file_path)
-    if pernah_berhasil:
-        progress_store[job_id] = "Uploading to Drive..."
-        # Jika bukan Local Mode, upload ke Drive (creds perlu dipassing dari frontend via req header/body)
-        progress_store[job_id] = "Done"
-    else:
-        progress_store[job_id] = "Error"
+
+class DownloadRequest(BaseModel):
+    url: HttpUrl
+    target: Literal["local", "drive"] = "local"
+    kind: Literal["video", "audio"] = "video"
+    folder: str = Field(default="", max_length=100)
+
+
+@router.post("", status_code=202)
+def start(req: DownloadRequest, zedd_session: str | None = Cookie(default=None)):
+    credentials = None
+    if req.target == "drive":
+        credentials = credentials_for(zedd_session)
+        if credentials is None:
+            raise HTTPException(401, "Sign in with Google first.")
+    job = jobs.start(str(req.url), kind=req.kind, credentials=credentials, folder=req.folder.strip())
+    return {"job_id": job.id}
+
 
 @router.get("/status/{job_id}")
-async def get_status(job_id: str):
-    return {"status": progress_store.get(job_id, "Unknown")}
+async def status(job_id: str):
+    job = jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Unknown job.")
+
+    async def events():
+        last = None
+        while True:
+            data = job.as_dict()
+            if data != last:
+                yield f"data: {json.dumps(data)}\n\n"
+                last = data
+            if data["status"] in ("done", "error"):
+                return
+            await asyncio.sleep(0.3)
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})

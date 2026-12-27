@@ -1,0 +1,10 @@
+name: Idea / Usulan
+description: Suggest an improvement. English or Indonesian is fine.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what for? / Apa usulannya, dan untuk apa?
+    validations:
+      required: true

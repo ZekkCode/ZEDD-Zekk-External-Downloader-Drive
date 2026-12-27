@@ -1,0 +1,23 @@
+name: Bug report / Laporan bug
+description: Something does not work. English or Indonesian is fine.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Apa yang terjadi?
+      description: Include the error shown on the page and in the ZEDD window. Remove private links and keys.
+    validations:
+      required: true
+  - type: input
+    id: site
+    attributes:
+      label: Site / Situs
+      placeholder: YouTube, TikTok, ...
+  - type: input
+    id: system
+    attributes:
+      label: System and Python version / Sistem dan versi Python
+      placeholder: Windows 11, Python 3.13
+    validations:
+      required: true

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ZEDD - Zekk External Downloader Drive</title>
-    <meta name="description" content="Unduh video dan file dari mana saja, simpan langsung ke Google Drive kamu. Didukung yt-dlp.">
+    <meta name="description" content="Tempel tautan, lalu simpan video atau audionya ke komputer atau langsung ke Google Drive. Didukung yt-dlp.">
     <meta name="theme-color" content="#060d1f">
     <link rel="icon" href="images/logo.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,19 +25,20 @@
             <div class="logo" aria-label="Zedd Downloader">
                 <img src="images/logo.png" alt="ZEDD Logo" class="logo-img">
                 <span class="logo-wordmark">EDD</span>
-                <span class="logo-badge">v1.0</span>
+                <span class="logo-badge">v2.1</span>
             </div>
             <div id="user-area">
+                <button id="lang-btn" class="btn btn-logout" type="button" aria-label="Switch to English">EN</button>
                 <!-- State: Belum Login -->
-                <button id="login-btn" class="btn btn-login" aria-label="Login dengan akun Google">
+                <button id="login-btn" class="btn btn-login hidden" type="button">
                     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18Z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332Z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58Z" fill="#EA4335"/></svg>
-                    Login dengan Google
+                    <span data-i18n="login">Login dengan Google</span>
                 </button>
                 <!-- State: Sudah Login (tersembunyi awalnya) -->
                 <div id="user-profile" class="user-profile hidden" role="status" aria-live="polite">
-                    <img id="user-avatar" src="" alt="Foto profil pengguna" class="user-avatar">
+                    <img id="user-avatar" alt="" referrerpolicy="no-referrer" class="user-avatar">
                     <span id="user-name" class="user-name"></span>
-                    <button id="logout-btn" class="btn btn-logout" aria-label="Keluar dari akun">Keluar</button>
+                    <button id="logout-btn" class="btn btn-logout" type="button" data-i18n="logout">Keluar</button>
                 </div>
             </div>
         </header>
@@ -46,10 +47,10 @@
         <main class="main-content" role="main">
             <div class="hero">
                 <h1 class="hero-title">
-                    Unduh Apa Saja,<br>
-                    <span class="gradient-text">Simpan ke Drive.</span>
+                    <span data-i18n="title1">Unduh Apa Saja</span><br>
+                    <span class="gradient-text" data-i18n="title2">ke Drive atau Komputer.</span>
                 </h1>
-                <p class="hero-subtitle">YouTube · TikTok · Instagram · Direct Link · dan ratusan sumber lainnya</p>
+                <p class="hero-subtitle" data-i18n="subtitle">YouTube, TikTok, Instagram, tautan langsung, dan ratusan sumber lainnya</p>
             </div>
 
             <!-- Kartu Download Utama -->
@@ -63,50 +64,50 @@
                         id="url-input"
                         type="url"
                         class="url-input"
-                        placeholder="Tempel tautan di sini (YouTube, TikTok, Instagram, direct link...)"
-                        aria-label="Masukkan URL yang ingin diunduh"
+                        data-i18n-placeholder="urlPlaceholder"
+                        placeholder="Tempel tautan di sini"
+                        aria-label="URL"
                         autocomplete="off"
                         spellcheck="false"
                     >
-                    <button id="download-btn" class="btn btn-download" aria-label="Mulai unduh dan simpan ke Drive">
-                        <span class="btn-text">Unduh & Simpan</span>
+                    <button id="download-btn" class="btn btn-download" type="button">
+                        <span class="btn-text" data-i18n="download">Unduh &amp; Simpan</span>
                         <span class="btn-spinner hidden" aria-hidden="true"></span>
                     </button>
                 </div>
 
-                <!-- Opsi Lanjutan -->
-                <details class="advanced" id="advanced-options">
-                    <summary class="advanced-toggle">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                        Opsi lanjutan
-                    </summary>
-                    <div class="advanced-body">
-                        <label for="folder-id-input" class="field-label">
-                            ID Folder Google Drive Tujuan
-                            <span class="field-hint">(Biarkan kosong → folder "ZEDD_DOWNLOADS" otomatis dibuat)</span>
-                        </label>
-                        <input
-                            id="folder-id-input"
-                            type="text"
-                            class="text-input"
-                            placeholder="Contoh: 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms"
-                            aria-describedby="folder-hint"
-                        >
-                        <p id="folder-hint" class="field-hint" style="margin-top:.5rem">
-                            💡 Cara cari Folder ID: buka Google Drive → klik folder → lihat URL setelah <code>/folders/</code>
-                        </p>
-                    </div>
-                </details>
+                <!-- Pilihan -->
+                <div class="options">
+                    <label class="option">
+                        <span class="field-label" data-i18n="kind">Jenis</span>
+                        <select id="kind-select" class="text-input">
+                            <option value="video" data-i18n="kindVideo">Video, kualitas terbaik</option>
+                            <option value="audio" data-i18n="kindAudio">Audio saja (MP3)</option>
+                        </select>
+                    </label>
+                    <label class="option">
+                        <span class="field-label" data-i18n="target">Simpan ke</span>
+                        <select id="target-select" class="text-input">
+                            <option value="local" data-i18n="targetLocal">Komputer ini</option>
+                            <option value="drive" disabled>Google Drive</option>
+                        </select>
+                    </label>
+                    <label class="option hidden" id="folder-option">
+                        <span class="field-label" data-i18n="folder">Folder di Drive</span>
+                        <input id="folder-input" type="text" class="text-input" maxlength="100" placeholder="ZEDD_DOWNLOADS">
+                    </label>
+                </div>
+                <p id="target-hint" class="field-hint"></p>
 
                 <!-- Status & Progres -->
                 <div id="status-area" class="status-area hidden" role="status" aria-live="polite" aria-atomic="true">
                     <div class="status-header">
                         <div class="status-icon" id="status-icon" aria-hidden="true">⏳</div>
                         <div class="status-texts">
-                            <p id="status-text" class="status-main">Mempersiapkan...</p>
+                            <p id="status-text" class="status-main"></p>
                             <p id="status-sub"  class="status-sub"></p>
                         </div>
-                        <span id="progress-percent" class="progress-pct" aria-label="Progres">0%</span>
+                        <span id="progress-percent" class="progress-pct" >0%</span>
                     </div>
                     <div class="progress-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
                         <div id="progress-bar" class="progress-fill"></div>
@@ -115,7 +116,7 @@
                     <div id="result-link-area" class="result-area hidden">
                         <a id="result-link" href="#" target="_blank" rel="noopener noreferrer" class="drive-link">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                            Buka di Google Drive
+                            <span data-i18n="openDrive">Buka di Google Drive</span>
                         </a>
                     </div>
                 </div>
@@ -130,27 +131,27 @@
                 <span class="chip">Facebook</span>
                 <span class="chip">SoundCloud</span>
                 <span class="chip">Direct Link</span>
-                <span class="chip">+1000 lainnya</span>
+                <span class="chip" data-i18n="more">+1000 lainnya</span>
             </div>
 
-            <!-- ── Panel Setup Google (hanya muncul saat belum login) ── -->
-            <div id="setup-panel" class="setup-panel" role="complementary" aria-label="Panduan setup Google">
+            <!-- ── Panel Setup Google (hanya muncul bila kunci Google belum diisi) ── -->
+            <div id="setup-panel" class="setup-panel hidden">
                 <div class="setup-header">
                     <span class="setup-icon">⚙️</span>
                     <div>
-                        <p class="setup-title">Belum terhubung ke Google?</p>
-                        <p class="setup-desc">Ikuti langkah berikut untuk menghubungkan akun Google Drive kamu.</p>
+                        <p class="setup-title" data-i18n="setupTitle">Mau simpan langsung ke Google Drive?</p>
+                        <p class="setup-desc" data-i18n="setupDesc">Opsional. Tanpa langkah ini, hasil unduhan disimpan di komputer.</p>
                     </div>
-                    <button class="setup-dismiss" id="setup-dismiss-btn" aria-label="Tutup panduan" title="Tutup">✕</button>
+                    <button class="setup-dismiss" id="setup-dismiss-btn" type="button" aria-label="Tutup / Close">✕</button>
                 </div>
 
                 <ol class="setup-steps">
                     <li class="setup-step">
                         <span class="step-num">1</span>
                         <div class="step-content">
-                            <span class="step-label">Buat Project Google Cloud</span>
+                            <span class="step-label" data-i18n="step1">Buat proyek Google Cloud</span>
                             <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer" class="step-link">
-                                Buka Google Cloud Console
+                                <span data-i18n="open">Buka</span>
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             </a>
                         </div>
@@ -158,9 +159,9 @@
                     <li class="setup-step">
                         <span class="step-num">2</span>
                         <div class="step-content">
-                            <span class="step-label">Aktifkan Google Drive API</span>
+                            <span class="step-label" data-i18n="step2">Aktifkan Google Drive API</span>
                             <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener noreferrer" class="step-link">
-                                Aktifkan Drive API
+                                <span data-i18n="open">Buka</span>
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             </a>
                         </div>
@@ -168,9 +169,9 @@
                     <li class="setup-step">
                         <span class="step-num">3</span>
                         <div class="step-content">
-                            <span class="step-label">Buat OAuth 2.0 Client ID <span class="step-note">(tipe: Web App · Redirect URI: <code>http://localhost:8000/auth/callback</code>)</span></span>
+                            <span class="step-label"><span data-i18n="step3">Buat OAuth Client ID jenis "Web application" dengan Redirect URI:</span> <code id="redirect-uri">http://localhost:8000/auth/callback</code></span>
                             <a href="https://console.cloud.google.com/apis/credentials/oauthclient" target="_blank" rel="noopener noreferrer" class="step-link">
-                                Buat Credentials
+                                <span data-i18n="open">Buka</span>
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             </a>
                         </div>
@@ -178,10 +179,7 @@
                     <li class="setup-step">
                         <span class="step-num">4</span>
                         <div class="step-content">
-                            <span class="step-label">Salin Client ID &amp; Secret ke file <code>backend/.env</code></span>
-                            <span class="step-link step-link-done">
-                                Lalu jalankan ulang <code>start.bat</code> ✓
-                            </span>
+                            <span class="step-label" data-i18n="step4">Isi Client ID dan Secret di backend/.env, lalu jalankan ulang ZEDD.</span>
                         </div>
                     </li>
                 </ol>
@@ -190,11 +188,11 @@
         </main>
 
         <footer class="footer" role="contentinfo">
-            <p>Dibuat dengan ❤ oleh <strong>Zekk Store</strong> · Didukung yt‑dlp &amp; Google Drive API</p>
+            <p>ZEDD, <span data-i18n="footer">sumber terbuka dengan lisensi MIT. Didukung yt-dlp.</span></p>
             <nav class="footer-socials" aria-label="Media sosial Zekk">
                 <!-- GitHub -->
                 <a href="https://github.com/ZekkCode" target="_blank" rel="noopener noreferrer"
-                   class="social-link" aria-label="GitHub ZekkCode" title="GitHub — ZekkCode">
+                   class="social-link" aria-label="GitHub ZekkCode" title="GitHub ZekkCode">
                     <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                         <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577
                         0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.385-1.335-1.755-1.335-1.755
@@ -208,7 +206,7 @@
                 </a>
                 <!-- Instagram -->
                 <a href="https://instagram.com/Zekksparow" target="_blank" rel="noopener noreferrer"
-                   class="social-link" aria-label="Instagram Zekksparow" title="Instagram — @Zekksparow">
+                   class="social-link" aria-label="Instagram Zekksparow" title="Instagram @Zekksparow">
                     <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                         <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069
                         1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058
@@ -227,7 +225,7 @@
                 </a>
                 <!-- TikTok -->
                 <a href="https://tiktok.com/@Zekksparow" target="_blank" rel="noopener noreferrer"
-                   class="social-link" aria-label="TikTok Zekksparow" title="TikTok — @Zekksparow">
+                   class="social-link" aria-label="TikTok Zekksparow" title="TikTok @Zekksparow">
                     <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                         <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62
                         4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02

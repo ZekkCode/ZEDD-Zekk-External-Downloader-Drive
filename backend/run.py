@@ -1,12 +1,17 @@
-import uvicorn
+"""Start ZEDD and open it in the browser: python run.py"""
 import os
-from app.core.config import LOCAL_MODE
+import threading
+import webbrowser
 
-# #bahasa indonesia: Script sederhana untuk menjalankan server backend.
+import uvicorn
+
+from app.core.config import DOWNLOAD_DIR, DRIVE_ENABLED, PORT
+
 if __name__ == "__main__":
-    mode_str = "LOKAL (Simpan di folder)" if LOCAL_MODE else "DRIVE (Upload ke Cloud)"
-    print(f"\n  🚀 ZEDD Downloader v2.0 | Mode: {mode_str}")
-    print(f"  🔗 Backend berjalan di http://localhost:8000\n")
-    
-    # Menjalankan FastAPI dari folder app
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    url = f"http://localhost:{PORT}"
+    print(f"\n  ZEDD is running at {url}  (Ctrl+C to stop)")
+    print(f"  Google Drive: {'ready' if DRIVE_ENABLED else 'off'}   Local folder: {DOWNLOAD_DIR}\n")
+    if not os.getenv("ZEDD_NO_BROWSER"):
+        threading.Timer(1.5, webbrowser.open, args=[url]).start()
+    # 127.0.0.1: only this computer can reach the server.
+    uvicorn.run("app.main:app", host="127.0.0.1", port=PORT, log_level="warning")

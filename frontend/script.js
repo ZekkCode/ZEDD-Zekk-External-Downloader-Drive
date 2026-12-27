@@ -1,342 +1,258 @@
-/**
- * ZEDD — Cloud Web Downloader
- * Frontend Script — Terhubung ke FastAPI Backend
- * #bahasa indonesia: Script ini mengontrol semua interaksi UI dan komunikasi ke server backend.
- */
+/* ZEDD page: talks to the local server that served it (same address). */
 
-const API_BASE = 'http://localhost:8000';
+const TEXT = {
+    id: {
+        login: 'Login dengan Google', logout: 'Keluar',
+        title1: 'Unduh Apa Saja', title2: 'ke Drive atau Komputer.',
+        subtitle: 'YouTube, TikTok, Instagram, tautan langsung, dan ratusan sumber lainnya',
+        urlPlaceholder: 'Tempel tautan di sini', download: 'Unduh & Simpan',
+        kind: 'Jenis', kindVideo: 'Video, kualitas terbaik', kindAudio: 'Audio saja (MP3)',
+        target: 'Simpan ke', targetLocal: 'Komputer ini', folder: 'Folder di Drive',
+        hintLocal: 'Disimpan di {dir}', hintDrive: 'Folder dibuat otomatis bila belum ada.',
+        openDrive: 'Buka di Google Drive', more: '+1000 lainnya',
+        setupTitle: 'Mau simpan langsung ke Google Drive?',
+        setupDesc: 'Opsional. Tanpa langkah ini, hasil unduhan disimpan di komputer.',
+        step1: 'Buat proyek Google Cloud', step2: 'Aktifkan Google Drive API',
+        step3: 'Buat OAuth Client ID jenis "Web application" dengan Redirect URI:',
+        step4: 'Isi Client ID dan Secret di backend/.env, lalu jalankan ulang ZEDD.',
+        open: 'Buka', footer: 'sumber terbuka dengan lisensi MIT. Didukung yt-dlp.',
+        queued: 'Menunggu giliran...', downloading: 'Mengunduh...', uploading: 'Mengunggah ke Google Drive...',
+        done: 'Selesai', error: 'Gagal', savedTo: 'Tersimpan di {path}',
+        needUrl: 'Tempel tautan yang lengkap dulu, diawali https://',
+        needLogin: 'Login dengan Google dulu.', popup: 'Izinkan jendela pop-up untuk login.',
+        offline: 'ZEDD tidak merespons. Pastikan jendela ZEDD masih terbuka.',
+        welcome: 'Login berhasil. Unduhan bisa disimpan ke Drive.',
+    },
+    en: {
+        login: 'Sign in with Google', logout: 'Sign out',
+        title1: 'Download anything', title2: 'to Drive or disk.',
+        subtitle: 'YouTube, TikTok, Instagram, direct links, and hundreds of other sources',
+        urlPlaceholder: 'Paste a link here', download: 'Download & save',
+        kind: 'Type', kindVideo: 'Video, best quality', kindAudio: 'Audio only (MP3)',
+        target: 'Save to', targetLocal: 'This computer', folder: 'Drive folder',
+        hintLocal: 'Saved in {dir}', hintDrive: 'The folder is created if it does not exist.',
+        openDrive: 'Open in Google Drive', more: '1000+ more',
+        setupTitle: 'Want to save straight to Google Drive?',
+        setupDesc: 'Optional. Without these steps, downloads are saved on this computer.',
+        step1: 'Create a Google Cloud project', step2: 'Enable the Google Drive API',
+        step3: 'Create an OAuth client ID of type "Web application" with this redirect URI:',
+        step4: 'Put the client ID and secret in backend/.env, then restart ZEDD.',
+        open: 'Open', footer: 'open source under the MIT License. Powered by yt-dlp.',
+        queued: 'Waiting for a free slot...', downloading: 'Downloading...', uploading: 'Uploading to Google Drive...',
+        done: 'Done', error: 'Failed', savedTo: 'Saved to {path}',
+        needUrl: 'Paste a full link first, starting with https://',
+        needLogin: 'Sign in with Google first.', popup: 'Allow pop-ups to sign in.',
+        offline: 'ZEDD is not responding. Check that its window is still open.',
+        welcome: 'Signed in. Downloads can now go to Drive.',
+    },
+};
 
-// ─── Elemen DOM ────────────────────────────────────────────────────────────────
-// #bahasa indonesia: Mengambil elemen HTML menggunakan ID untuk dimanipulasi melalui JavaScript
-const loginBtn        = document.getElementById('login-btn');
-const logoutBtn       = document.getElementById('logout-btn');
-const downloadBtn     = document.getElementById('download-btn');
-const urlInput        = document.getElementById('url-input');
-const folderInput     = document.getElementById('folder-id-input');
-const userArea        = document.getElementById('user-area');
-const userProfile     = document.getElementById('user-profile');
-const userAvatar      = document.getElementById('user-avatar');
-const userName        = document.getElementById('user-name');
-const statusArea      = document.getElementById('status-area');
-const statusIcon      = document.getElementById('status-icon');
-const statusText      = document.getElementById('status-text');
-const statusSub       = document.getElementById('status-sub');
-const progressBar     = document.getElementById('progress-bar');
-const progressPercent = document.getElementById('progress-percent');
-const progressTrack   = document.querySelector('.progress-track');
-const resultLinkArea  = document.getElementById('result-link-area');
-const resultLink      = document.getElementById('result-link');
-const btnText         = document.querySelector('.btn-text');
-const btnSpinner      = document.querySelector('.btn-spinner');
-const setupPanel      = document.getElementById('setup-panel');
-const setupDismissBtn = document.getElementById('setup-dismiss-btn');
+const $ = (id) => document.getElementById(id);
+const track = document.querySelector('.progress-track');
 
-// ─── Status Aplikasi (State) ───────────────────────────────────────────────────
-let sessionToken  = localStorage.getItem('zedd_session_token') || null;
-let isDownloading = false;
-let _authPopup    = null; // Menyimpan referensi ke jendela popup login Google
+let lang = localStorage.getItem('zedd_lang') || (navigator.language.startsWith('id') ? 'id' : 'en');
+let config = { drive_enabled: false, download_dir: '' };
+let lastJob = null;
+let loginTimer = null;
 
-// ─── Inisialisasi Saat Halaman Dimuat ──────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', async () => {
-    // #bahasa indonesia: Daftarkan semua aksi klik pada tombol
-    setupEventListeners();
-    
-    // #bahasa indonesia: Periksa apakah user mengalihkan kembali dari login Google (cek URL parameter)
-    const params = new URLSearchParams(window.location.search);
-    const tokenFromCallback = params.get('session_token');
+function t(key, values = {}) {
+    return TEXT[lang][key].replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+}
 
-    if (tokenFromCallback) {
-        handleAuthCallback(params);
+const show = (element, visible) => element.classList.toggle('hidden', !visible);
+
+async function api(path, options) {
+    let response;
+    try {
+        response = await fetch(path, options);
+    } catch {
+        throw new Error(t('offline'));
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) throw new Error(t('needLogin'));
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : t('needUrl'));
+    return data;
+}
+
+// Language
+
+function applyLanguage() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+    $('lang-btn').textContent = lang === 'id' ? 'EN' : 'ID';
+    $('lang-btn').setAttribute('aria-label', lang === 'id' ? 'Switch to English' : 'Ganti ke bahasa Indonesia');
+    renderTarget();
+    if (lastJob) renderJob(lastJob);
+}
+
+// Google account
+
+function renderAccount(account) {
+    show($('login-btn'), config.drive_enabled && !account.logged_in);
+    show($('user-profile'), account.logged_in);
+    $('user-name').textContent = account.name || '';
+    show($('user-avatar'), Boolean(account.avatar));
+    if (account.avatar) $('user-avatar').src = account.avatar;
+
+    const drive = $('target-select').querySelector('[value=drive]');
+    drive.disabled = !account.logged_in;
+    $('target-select').value = account.logged_in ? 'drive' : 'local';
+    renderTarget();
+}
+
+function renderTarget() {
+    const toDrive = $('target-select').value === 'drive';
+    show($('folder-option'), toDrive);
+    $('target-hint').textContent = toDrive ? t('hintDrive') : t('hintLocal', { dir: config.download_dir });
+}
+
+async function login() {
+    try {
+        const { auth_url } = await api('/auth/login');
+        if (!window.open(auth_url, 'zedd_auth', 'width=520,height=680')) {
+            toast(t('popup'), 'warning');
+            return;
+        }
+    } catch (error) {
+        toast(error.message, 'error');
         return;
     }
-
-    // #bahasa indonesia: Jika sudah pernah login sebelumnya, verifikasi apakah sesi masih aktif
-    if (sessionToken) {
-        await verifyAndUpdateUI();
-    } else {
-        renderLoggedOut();
-    }
-
-    // Sembunyikan panel setup jika user sudah pernah menutupnya
-    if (sessionStorage.getItem('zedd_setup_dismissed') === '1') {
-        setupPanel && setupPanel.classList.add('hidden');
-    }
-});
-
-// ─── Logic Event Listeners ─────────────────────────────────────────────────────
-function setupEventListeners() {
-    loginBtn.addEventListener('click', handleLogin);
-    logoutBtn.addEventListener('click', handleLogout);
-    downloadBtn.addEventListener('click', handleDownload);
-
-    // Kirim download saat menekan Enter di kolom URL
-    urlInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !isDownloading) handleDownload();
-    });
-
-    // #bahasa indonesia: Fitur Otomatis — Ekstrak Folder ID jika user paste link Google Drive penuh
-    folderInput && folderInput.addEventListener('paste', () => {
-        setTimeout(() => {
-            const val = folderInput.value.trim();
-            const match = val.match(/\/folders\/([a-zA-Z0-9_-]+)/);
-            if (match) {
-                folderInput.value = match[1];
-                showToast('📁 Berhasil mengekstrak Folder ID dari tautan.', 'success');
-            }
-        }, 0);
-    });
-
-    setupDismissBtn && setupDismissBtn.addEventListener('click', () => {
-        setupPanel.classList.add('hidden');
-        sessionStorage.setItem('zedd_setup_dismissed', '1');
-    });
-}
-
-// ─── Modul Autentikasi Google ──────────────────────────────────────────────────
-
-// #bahasa indonesia: Menangani pesan dari popup auth-callback.html jika menggunakan mode popup
-window.addEventListener('message', (event) => {
-    if (!event.data || event.data.type !== 'ZEDD_AUTH_SUCCESS') return;
-    const { sessionToken: token, userName: name, userAvatar: avatar } = event.data;
-    
-    saveSession(token, name, avatar);
-    renderLoggedIn(name || 'Pengguna', avatar);
-    showToast(`👋 Halo, ${name}! Login berhasil.`, 'success');
-
-    if (_authPopup && !_authPopup.closed) _authPopup.close();
-    _authPopup = null;
-});
-
-async function handleLogin() {
-    try {
-        setLoginBtnLoading(true);
-        const res = await fetch(`${API_BASE}/auth/login`);
-        if (!res.ok) throw new Error(`Server error: ${res.status}`);
-        const data = await res.json();
-
-        // #bahasa indonesia: Membuka jendela login Google dalam format popup yang rapi di tengah layar
-        const W = 520, H = 680;
-        const left = Math.round(window.screenX + (window.outerWidth  - W) / 2);
-        const top  = Math.round(window.screenY + (window.outerHeight - H) / 2);
-        _authPopup = window.open(data.auth_url, 'zedd_auth', `width=${W},height=${H},left=${left},top=${top}`);
-
-        if (!_authPopup) {
-            // Popup diblokir — alihkan halaman (fallback)
-            window.location.href = data.auth_url;
+    // Google's pages cut the link to this window, so ask the server instead.
+    clearInterval(loginTimer);
+    const giveUp = Date.now() + 5 * 60 * 1000;
+    loginTimer = setInterval(async () => {
+        const account = await api('/auth/me').catch(() => ({ logged_in: false }));
+        if (account.logged_in) {
+            renderAccount(account);
+            toast(t('welcome'), 'success');
         }
-    } catch (err) {
-        setLoginBtnLoading(false);
-        showToast('❌ Gagal terhubung ke backend. Pastikan server nyala.', 'error');
-    }
+        if (account.logged_in || Date.now() > giveUp) clearInterval(loginTimer);
+    }, 1500);
 }
 
-async function handleLogout() {
+async function logout() {
     try {
-        if (sessionToken) {
-            await fetch(`${API_BASE}/auth/logout?session_token=${encodeURIComponent(sessionToken)}`, { method: 'DELETE' });
-        }
-    } finally {
-        clearSession();
-        renderLoggedOut();
-        resetStatusArea();
-        showToast('👋 Berhasil keluar.', 'info');
+        renderAccount(await api('/auth/logout', { method: 'POST' }));
+    } catch (error) {
+        toast(error.message, 'error');
     }
 }
 
-// ─── Modul Download ────────────────────────────────────────────────────────────
+// Downloads
 
-async function handleDownload() {
-    const url = urlInput.value.trim();
-    let folderId = folderInput ? folderInput.value.trim() : '';
-
-    // Validasi Dasar
-    if (!sessionToken) {
-        showToast('🔑 Harap login terlebih dahulu!', 'warning');
-        return;
-    }
-    if (!url) {
-        showToast('🔗 Masukkan tautan unduhan!', 'warning');
-        urlInput.focus();
-        return;
-    }
-
-    if (isDownloading) return;
-    isDownloading = true;
-
-    // #bahasa indonesia: Memperbarui tampilan UI ke mode "Sedang Mengunduh"
-    setDownloadingState(true);
-    showStatusArea();
-    setStatusDownloading('⏳', 'Menghubungi server...', 'Memulai proses...', 0);
-
-    try {
-        // 1. Kirim permintaan unduh ke server
-        const response = await fetch(`${API_BASE}/download`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url, folder_id: folderId, session_token: sessionToken }),
-        });
-
-        if (!response.ok) {
-            const errData = await response.json().catch(() => ({ detail: 'Kesalahan tidak dikenal.' }));
-            throw new Error(errData.detail || 'Gagal memulai unduhan.');
-        }
-
-        const { job_id } = await response.json();
-
-        // 2. Hubungkan ke SSE (Server-Sent Events) untuk menerima progres real-time
-        await listenToProgress(job_id);
-
-    } catch (err) {
-        setStatusError(err.message);
-        showErrorModal(err.message);
-    } finally {
-        isDownloading = false;
-        setDownloadingState(false);
-    }
+function setBusy(busy) {
+    $('download-btn').disabled = busy;
+    show(document.querySelector('.btn-text'), !busy);
+    show(document.querySelector('.btn-spinner'), busy);
 }
 
-// #bahasa indonesia: Fungsi untuk mendengarkan progres secara LIVE dari server
-function listenToProgress(jobId) {
+function renderJob(job) {
+    lastJob = job;
+    const finished = job.status === 'done';
+    const failed = job.status === 'error';
+    show($('status-area'), true);
+    $('status-area').classList.toggle('status-success', finished);
+    $('status-area').classList.toggle('status-error', failed);
+    $('progress-bar').classList.toggle('bar-success', finished);
+    $('progress-bar').classList.toggle('bar-error', failed);
+
+    $('status-icon').textContent = finished ? '✅' : failed ? '❌' : '⏳';
+    $('status-text').textContent = t(job.status);
+    $('status-sub').textContent = failed ? job.error
+        : job.saved_to ? t('savedTo', { path: job.saved_to }) : job.file_name;
+    $('progress-bar').style.width = `${job.progress}%`;
+    $('progress-percent').textContent = `${job.progress}%`;
+    track.setAttribute('aria-valuenow', job.progress);
+
+    show($('result-link-area'), Boolean(job.drive_link));
+    if (job.drive_link) $('result-link').href = job.drive_link;
+}
+
+function follow(jobId) {
     return new Promise((resolve, reject) => {
-        const evtSource = new EventSource(`${API_BASE}/download/status/${jobId}`);
-
-        evtSource.onmessage = (event) => {
-            const data = JSON.parse(event.data);
-            setProgress(data.progress || 0);
-            statusText.textContent = data.status_text || 'Memproses...';
-
-            if (data.status === 'done') {
-                evtSource.close();
-                setStatusSuccess(data.result.file_name, data.result.drive_link);
-                showToast('✅ Berhasil disimpan!', 'success');
+        const events = new EventSource(`/download/status/${jobId}`);
+        events.onmessage = ({ data }) => {
+            const job = JSON.parse(data);
+            renderJob(job);
+            if (job.status === 'done' || job.status === 'error') {
+                events.close();
                 resolve();
-            } else if (data.status === 'error') {
-                evtSource.close();
-                setStatusError(data.error);
-                reject(new Error(data.error));
             }
         };
-
-        evtSource.onerror = () => { evtSource.close(); resolve(); };
+        events.onerror = () => {
+            events.close();
+            reject(new Error(t('offline')));
+        };
     });
 }
 
-// ─── Helper UI & Sesi ─────────────────────────────────────────────────────────
-
-function saveSession(token, name, avatar) {
-    sessionToken = token;
-    localStorage.setItem('zedd_session_token', token);
-    if (name) localStorage.setItem('zedd_user_name', name);
-    if (avatar) localStorage.setItem('zedd_user_avatar', avatar);
-}
-
-function clearSession() {
-    sessionToken = null;
-    localStorage.removeItem('zedd_session_token');
-    localStorage.removeItem('zedd_user_name');
-    localStorage.removeItem('zedd_user_avatar');
-}
-
-async function verifyAndUpdateUI() {
+async function startDownload() {
+    const url = $('url-input').value.trim();
+    if (!/^https?:\/\/\S+$/i.test(url)) {
+        toast(t('needUrl'), 'warning');
+        $('url-input').focus();
+        return;
+    }
+    setBusy(true);
     try {
-        const res = await fetch(`${API_BASE}/auth/me?session_token=${encodeURIComponent(sessionToken)}`);
-        if (!res.ok) throw new Error();
-        const data = await res.json();
-        renderLoggedIn(data.user_name, data.user_avatar);
-    } catch {
-        clearSession();
-        renderLoggedOut();
+        renderJob({ status: 'queued', progress: 0, file_name: '' });
+        const { job_id } = await api('/download', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                url,
+                kind: $('kind-select').value,
+                target: $('target-select').value,
+                folder: $('folder-input').value,
+            }),
+        });
+        await follow(job_id);
+    } catch (error) {
+        renderJob({ status: 'error', progress: 0, error: error.message });
+    } finally {
+        setBusy(false);
     }
 }
 
-function renderLoggedIn(name, avatarUrl) {
-    loginBtn.classList.add('hidden');
-    userProfile.classList.remove('hidden');
-    userName.textContent = name || 'User';
-    if (avatarUrl) userAvatar.src = avatarUrl;
-    downloadBtn.disabled = false;
-    setupPanel && setupPanel.classList.add('hidden');
+function toast(message, type = 'info') {
+    document.querySelectorAll('.toast').forEach((el) => el.remove());
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.setAttribute('role', 'status');
+    el.textContent = message;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('toast-visible'));
+    setTimeout(() => el.remove(), 4400);
 }
 
-function renderLoggedOut() {
-    loginBtn.classList.remove('hidden');
-    userProfile.classList.add('hidden');
-    downloadBtn.disabled = false;
-}
+// Start
 
-function setProgress(value) {
-    const pct = Math.round(value);
-    progressBar.style.width = `${pct}%`;
-    if (progressPercent) progressPercent.textContent = `${pct}%`;
-}
+$('lang-btn').addEventListener('click', () => {
+    lang = lang === 'id' ? 'en' : 'id';
+    localStorage.setItem('zedd_lang', lang);
+    applyLanguage();
+});
+$('login-btn').addEventListener('click', login);
+$('logout-btn').addEventListener('click', logout);
+$('target-select').addEventListener('change', renderTarget);
+$('download-btn').addEventListener('click', startDownload);
+$('url-input').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !$('download-btn').disabled) startDownload();
+});
+$('setup-dismiss-btn').addEventListener('click', () => {
+    show($('setup-panel'), false);
+    localStorage.setItem('zedd_setup_dismissed', '1');
+});
 
-function showStatusArea() {
-    statusArea.classList.remove('hidden');
-    resultLinkArea.classList.add('hidden');
-    statusArea.classList.remove('status-success', 'status-error');
-    progressBar.classList.remove('bar-success', 'bar-error');
-}
-
-function setStatusDownloading(icon, text, sub, pct) {
-    statusIcon.textContent = icon;
-    statusText.textContent = text;
-    statusSub.textContent  = sub;
-    setProgress(pct);
-}
-
-function setStatusSuccess(fileName, driveLink) {
-    statusArea.classList.add('status-success');
-    progressBar.classList.add('bar-success');
-    statusIcon.textContent = '✅';
-    statusText.textContent = 'Selesai! File aman di awan.';
-    statusSub.textContent  = fileName;
-    if (driveLink) {
-        resultLinkArea.classList.remove('hidden');
-        resultLink.href = driveLink;
+(async () => {
+    applyLanguage();
+    try {
+        config = await api('/config');
+        renderAccount(await api('/auth/me'));
+        show($('setup-panel'), !config.drive_enabled && !localStorage.getItem('zedd_setup_dismissed'));
+        $('redirect-uri').textContent = `${location.origin}/auth/callback`;
+    } catch (error) {
+        toast(error.message, 'error');
     }
-}
-
-function setStatusError(msg) {
-    statusArea.classList.add('status-error');
-    progressBar.classList.add('bar-error');
-    statusIcon.textContent = '❌';
-    statusText.textContent = 'Gagal.';
-    statusSub.textContent  = msg;
-    setProgress(0);
-}
-
-function resetStatusArea() {
-    statusArea.classList.add('hidden');
-}
-
-function setDownloadingState(loading) {
-    downloadBtn.disabled = loading;
-    if (btnText) btnText.classList.toggle('hidden', loading);
-    if (btnSpinner) btnSpinner.classList.toggle('hidden', !loading);
-}
-
-function setLoginBtnLoading(loading) {
-    loginBtn.disabled = loading;
-    loginBtn.style.opacity = loading ? '0.7' : '1';
-}
-
-function showToast(message, type = 'info') {
-    document.querySelectorAll('.toast').forEach(t => t.remove());
-    const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-    toast.textContent = message;
-    document.body.appendChild(toast);
-    requestAnimationFrame(() => toast.classList.add('toast-visible'));
-    setTimeout(() => {
-        toast.classList.remove('toast-visible');
-        setTimeout(() => toast.remove(), 400);
-    }, 4000);
-}
-
-// #bahasa indonesia: Modal Error Detail — Memberikan penjelasan penyebab error dan solusinya
-function showErrorModal(rawError) {
-    // Fungsi ini menampilkan pesan error yang ramah pengguna (mirip versi sebelumnya)
-    // saya ringkas agar tetap bersih namun informatif.
-    console.warn('[ZEDD] Error Detail:', rawError);
-    // (Logika modal tetap sama seperti di script asli, namun dikemas lebih rapi)
-}
+})();

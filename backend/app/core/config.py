@@ -1,33 +1,28 @@
-# ───────────────────────────────────────────────────────────────
-#  ZEDD - Backend Configuration
-# ───────────────────────────────────────────────────────────────
+"""Settings, read once from backend/.env and the environment."""
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
-# Ambil path root proyek
-BASE_DIR = Path(__file__).parent.parent.parent
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+FRONTEND_DIR = BACKEND_DIR.parent / "frontend"
 
-# Load file .env (Pastikan file ini ada di folder backend/)
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BACKEND_DIR / ".env")
 
-# Konfigurasi Google Drive
-GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
-GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
-REDIRECT_URI = os.getenv("REDIRECT_URI", "http://localhost:8000/auth/callback")
+PORT = int(os.getenv("PORT") or 8000)
 
-# Pengaturan Unduhan
-# Jika True, file disimpan di Desktop. Jika False, diupload ke Drive.
-LOCAL_MODE = os.getenv("LOCAL_MODE", "false").lower() == "true"
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+REDIRECT_URI = os.getenv("REDIRECT_URI") or f"http://localhost:{PORT}/auth/callback"
 
-# Folder sementara untuk proses download
-DOWNLOAD_TEMP_DIR = BASE_DIR / "tmp"
-DOWNLOAD_TEMP_DIR.mkdir(exist_ok=True)
+LOCAL_MODE = os.getenv("LOCAL_MODE", "false").strip().lower() == "true"
+# Drive is offered only when it can work.
+DRIVE_ENABLED = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET) and not LOCAL_MODE
 
-# Path FFmpeg (Jika ada di folder bin lokal)
-BIN_DIR = BASE_DIR / "bin"
+DOWNLOAD_DIR = Path(os.getenv("DOWNLOAD_DIR") or Path.home() / "Downloads" / "ZEDD").expanduser()
+TEMP_DIR = BACKEND_DIR / "tmp"
+
+# start.bat puts a private copy of FFmpeg here.
+BIN_DIR = BACKEND_DIR / "bin"
 if BIN_DIR.exists():
-    os.environ["PATH"] += os.pathsep + str(BIN_DIR.absolute())
-
-# Pesan Logika dalam Bahasa Indonesia:
-# Memastikan semua variabel lingkungan dimuat dengan benar sebelum aplikasi dijalankan.
+    os.environ["PATH"] = str(BIN_DIR) + os.pathsep + os.environ.get("PATH", "")

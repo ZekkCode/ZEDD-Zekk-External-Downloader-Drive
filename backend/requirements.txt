@@ -1,9 +1,6 @@
-fastapi
-uvicorn
-yt-dlp
-google-api-python-client
-google-auth-oauthlib
-google-auth-httplib2
-python-multipart
-python-dotenv
-aiofiles
+fastapi>=0.115
+uvicorn>=0.30
+yt-dlp[default]
+google-api-python-client>=2.100
+google-auth-oauthlib>=1.2
+python-dotenv>=1.0

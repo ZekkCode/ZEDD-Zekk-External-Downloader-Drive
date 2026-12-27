@@ -1,24 +1,30 @@
+"""ZEDD: one local server for both the page and the API."""
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from .core.config import DOWNLOAD_DIR, DRIVE_ENABLED, FRONTEND_DIR
 from .routes import auth, download
 
-app = FastAPI(title="ZEDD API", version="2.0")
+app = FastAPI(title="ZEDD API", version="2.1.0")
 
-# Izinkan CORS agar frontend bisa memanggil backend
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# ZEDD runs on your own computer. Without CORS headers other websites cannot
+# read it, and this check stops them from reaching it under another host name.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
-# Registrasi Router
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "version": app.version}
+
+
+@app.get("/config")
+def config():
+    """What the page needs to know to show the right options."""
+    return {"drive_enabled": DRIVE_ENABLED, "download_dir": str(DOWNLOAD_DIR)}
+
+
 app.include_router(auth.router)
 app.include_router(download.router)
-
-@app.get("/")
-async def root():
-    return {"message": "ZEDD Backend MVC is Running!"}
-
-# Komentar Bahasa Indonesia:
-# File ini adalah pusat dari aplikasi backend yang menghubungkan semua route.
+# Last, so that it does not hide the API routes.
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
